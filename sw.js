@@ -4,7 +4,7 @@
 
    Cuando cambies la app, sube VERSION un número. Eso basta. */
 
-var VERSION = 'brujula-v48';
+var VERSION = 'brujula-v49';
 var SHELL   = VERSION + '-shell';
 var FUENTES = VERSION + '-fuentes';
 
@@ -24,6 +24,9 @@ var PRECACHE = [
   '/js/dominio/revision.js',
   '/js/dominio/identidad.js',
   '/js/dominio/bienvenida.js',
+  '/js/infraestructura/entorno-guardia.js',
+  '/js/infraestructura/entorno.js',
+  '/js/presentacion/aviso-entorno.js',
   '/js/infraestructura/seguridad.js',
   '/js/infraestructura/almacen.js',
   '/js/infraestructura/preferencias.js',

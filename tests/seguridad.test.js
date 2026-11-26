@@ -53,6 +53,9 @@ ok(st.full === 0 && st.partial === 0, 'correo: un hábito en pausa no cuenta');
     localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { setItem() {} },
     document: { addEventListener() {}, getElementById: () => null, visibilityState: 'hidden' }, navigator: {}, Intl };
   c.window = c; c.supabase = { createClient: () => sb };
+  // entorno de prueba válido (la guardia real se prueba en entorno.test.js)
+  c.BDV_ENTORNO = { nombre: 'dev', supabaseUrl: 'https://app.supabase.co', supabaseClave: 'clave-publica-de-prueba', vapidPublica: 'B' + 'x'.repeat(86) };
+  c.EntornoGuardia = { comprobar: () => ({ ok: true, errores: [] }) };
   vm.createContext(c);
   vm.runInContext(fs.readFileSync(path.join(raiz, 'js/infraestructura/nube-supabase.js'), 'utf8'), c);
   await new Promise(r => setTimeout(r, 20));

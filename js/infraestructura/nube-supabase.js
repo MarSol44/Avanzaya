@@ -13,10 +13,20 @@
 
   var state = Nube.state, bus = Bus;
 
-  var SUPABASE_URL = 'https://fgpwhdfvqtlvfmmzhxsy.supabase.co';
-  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZncHdoZGZ2cXRsdmZtbXpoeHN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjcwNjI1MDgsImV4cCI6MjA4MjYzODUwOH0.KIIlA7_CC8i8OysF1zZGuH0xXFTVNyZDmpCBTt2ydcY';
+  // Configuración pública del entorno (entorno.js), comprobada por la guardia
+  // (entorno-guardia.js): DEV solo conecta con el proyecto de DEV y PROD con el
+  // de PROD, y cada uno solo desde sus direcciones. Si algo no cuadra, no se
+  // conecta con ninguna nube y la app sigue funcionando en local.
+  var CFG = typeof BDV_ENTORNO !== 'undefined' ? BDV_ENTORNO : null;
+  var chequeo = (CFG && typeof EntornoGuardia !== 'undefined')
+    ? EntornoGuardia.comprobar(CFG, location.origin)
+    : { ok: false, errores: ['falta la configuración del entorno'] };
+  if (!chequeo.ok) { try { console.warn('[Brújula] Nube desactivada: ' + chequeo.errores.join('; ')); } catch (e) { } }
+  var SUPABASE_URL = chequeo.ok ? CFG.supabaseUrl : '';
+  var SUPABASE_ANON_KEY = chequeo.ok ? CFG.supabaseClave : '';
   // Clave pública VAPID (la privada solo vive en los secretos de Supabase, nunca aquí).
-  var VAPID_PUBLIC_KEY = 'BG73dIlubuUs02IG16JYuMSNmmeLUXmzdYnymoB8c6oPJtsngZJalWDCq8mL2MoMI7L8osz-qNjIVsMomwestds';
+  // Vacía = recordatorios push desactivados en este entorno.
+  var VAPID_PUBLIC_KEY = chequeo.ok ? (CFG.vapidPublica || '') : '';
 
   // Mientras se abre una cuenta (alta, entrada desde otro dispositivo o cambio de
   // una contraseña olvidada) no se sincroniza: el estado local aún no es el de esa
@@ -33,7 +43,7 @@
 
   var sb = null;
   try {
-    if (window.supabase && window.supabase.createClient) {
+    if (chequeo.ok && window.supabase && window.supabase.createClient) {
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, storageKey: 'brujula.sb.auth' }
       });
@@ -280,7 +290,7 @@
   var reminderState = { supported: pushSupported(), active: false, hour: +(localStorage.getItem(HOUR_KEY) || 20), checked: false };
 
   function pushSupported() {
-    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    return !!VAPID_PUBLIC_KEY && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
   function refreshReminderState() {
     reminderState.supported = pushSupported();

@@ -13,5 +13,9 @@ mkdir -p dist
 cp index.html app.css sw.js manifest.webmanifest robots.txt sitemap.xml _headers dist/
 cp -r js icons vendor dist/
 
+# Entorno (DEV o PROD), configuración de Supabase y comprobaciones de
+# seguridad. Si algo no cuadra, se detiene aquí y no se publica nada.
+node scripts/preparar-entorno.js
+
 echo "dist/ listo:"
 ls dist

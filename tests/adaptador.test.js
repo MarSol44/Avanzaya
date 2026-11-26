@@ -62,6 +62,9 @@ async function montar(hash, leerEstado, sesionInicial) {
   };
   ctx.window = ctx;
   ctx.supabase = { createClient: () => sbFalso };
+  // entorno de prueba válido (la guardia real se prueba en entorno.test.js)
+  ctx.BDV_ENTORNO = { nombre: 'dev', supabaseUrl: 'https://app.supabase.co', supabaseClave: 'clave-publica-de-prueba', vapidPublica: 'B' + 'x'.repeat(86) };
+  ctx.EntornoGuardia = { comprobar: () => ({ ok: true, errores: [] }) };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(raiz, 'js/infraestructura/nube-supabase.js'), 'utf8'), ctx);
   await dormir(10);
