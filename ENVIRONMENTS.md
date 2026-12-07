@@ -94,8 +94,10 @@ Nada de esto está hecho todavía; es lo que hará falta en la fase de Cloudflar
    rama de producción `main`, sin previews, con `PROD_SUPABASE_URL` y
    `PROD_SUPABASE_ANON_KEY` en *Build → Variables and secrets*.
 3. `wrangler.jsonc` lleva `name: "avanzaya"`, que ya no coincide con ningún
-   Worker. Hay que resolverlo al configurar los dos Workers (cada uno necesita
-   su nombre al desplegar).
+   Worker. No se cambia: cada Worker pondrá su nombre en su propio comando de
+   despliegue (`npx wrangler deploy --name avanzaya-desa` en DEV,
+   `npx wrangler deploy --name brujula-de-vida` en PROD). Así un mismo
+   repositorio sirve a los dos sin tocar ningún despliegue existente.
 4. Flujo de ramas: `feature/*` → `dev` (DEV) → `main` (PROD).
 
 ## Secretos que viven fuera del repositorio
