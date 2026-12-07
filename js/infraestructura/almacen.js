@@ -24,10 +24,9 @@ var Store = (function () {
   // se indexaban por correo, siguen encontrándose igual.
   function indexUser() {
     var m = BdvIdentidad.deCuenta(S.account);
-    if (!m) return;
     var u = users(), k;
     for (k in u) if (Object.prototype.hasOwnProperty.call(u, k) && u[k] === curKey && k !== m) delete u[k];
-    u[m] = curKey;
+    if (m) u[m] = curKey;
     try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch (e) { }
   }
   function newUserKey(clave) { return KEY + '.u.' + encodeURIComponent(lc(clave)); }
@@ -50,9 +49,10 @@ var Store = (function () {
       sessionAt: 0,                  // cuándo se inició (caduca a los 14 días)
       auth: { fails: 0, until: 0 },  // freno a la fuerza bruta
       guest: false,
-      profile: { photo: '', lang: 'es', tz: '', weekStart: 1 },
+      profile: { photo: '', lang: 'es', tz: '', weekStart: 1, areasClave: [] },
       prefs: { theme: 'auto', notifs: true },
       onboarded: false,
+      welcome: { done: false, pospuesta: false, paso: 0, area: '', areas: [], cambio: '', meta: '', vision: '', freno: '', borrador: null, realista: '' },   // bienvenida y primer plan
 
       cats: BdvAreas.base(),
 
@@ -68,16 +68,15 @@ var Store = (function () {
       goalsL: [],                    // largo plazo
       hidden: {},                    // { goalId: true } — ocultas en Progreso
 
-      routines: {
-        day: [{ id: Util.uid(), name: 'Mover el cuerpo 20 min' }, { id: Util.uid(), name: 'Leer 10 páginas' }],
-        night: [{ id: Util.uid(), name: 'Repasar el día' }, { id: Util.uid(), name: 'Dejar el móvil fuera' }]
-      },
+      rest: { week: [], dates: {} }, // descanso: días de la semana (0 = domingo) y fechas sueltas
+      routines: { day: [], night: [] },
       rlog: {},                      // { fecha: { day:[ids], night:[ids] } }
       notes: {},                     // { fecha: 'texto' }
       events: {},                    // { fecha: [{ id, title, goalId, sid, time:'HH:MM'|'', done, kind:'task'|'appt' }] }
       todo: [],                      // pendientes sin día: [{ id, title, kind, goalId, sid }]
 
-      challenge: null,               // { name, days, start, done:{} }
+      challenge: null,               // { name, days, start, done:{} } — reto antiguo: se migra a un hábito con reto y se conserva
+      migraciones: {},               // { reto: { habito, fecha, copiados, omitidos } }
       reviews: {},                   // { lunesDeLaSemana: { won, adjust, focus } }
       dismissed: {},                 // avisos que la persona ya quitó
       lastBackup: '',                // último día que copió su respaldo
@@ -142,11 +141,12 @@ var Store = (function () {
     var f = defaults(), k;
     for (k in f) if (Object.prototype.hasOwnProperty.call(f, k)) S[k] = f[k];
     try { localStorage.removeItem(curKey); } catch (e) { }
+    indexUser();   // la cuenta borrada deja de encontrarse al entrar
   }
   function rawLocal() { try { return localStorage.getItem(curKey) || ''; } catch (e) { return ''; } }
 
-  // Espacio «sin cuenta» aparte: entrar sin cuenta nunca abre los datos de una
-  // cuenta de este dispositivo (esos solo se abren con su contraseña o Google).
+  // Espacio de cuando la app se podía usar sin cuenta. Ya no se abre: si quien lo
+  // usaba crea una cuenta, sus datos pasan a ella (aplicacion/cuentas.js).
   var GUEST_KEY = KEY + '.invitado';
   function esInvitado() { return curKey === GUEST_KEY; }
   // Lleva el estado actual a otra clave (sin perder nada) y deja libre la anterior.

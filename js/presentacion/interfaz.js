@@ -15,19 +15,22 @@
   // La barra se construye con las pestañas registradas (V.tab).
   function tabbar() {
     var cur = currentTab();
-    return '<nav class="tabbar" role="tablist">' + V.tabs.filter(function (t) { return t.inBar !== false; }).map(function (t) {
+    var fab = '<button class="tab-fab" data-a="quick" aria-label="Apuntar algo">' + I('plus', 28) + '</button>';
+    return '<div class="tab-scrim" aria-hidden="true"></div><nav class="tabbar" role="tablist">' + V.tabs.filter(function (t) { return t.inBar !== false; }).map(function (t, i) {
       var n = t.badge ? t.badge() : 0;
       var badge = n ? '<span class="tbadge" aria-hidden="true">' + (n > 9 ? '9+' : n) + '</span>' : '';
       return '<button role="tab" aria-selected="' + (cur.id === t.id || cur.parent === t.id) + '" data-a="tab" data-t="' + t.id + '"' +
         (n ? ' aria-label="' + t.label + ', ' + Fmt.plural(n, 'tarea pendiente', 'tareas pendientes') + '"' : '') + '>' +
-        '<span class="ti">' + I(t.icon, 21) + badge + '</span>' + t.label + '</button>';
+        '<span class="ti">' + I(t.icon, 21) + badge + '</span><span class="tl">' + t.label + '</span></button>' +
+        (i === 1 ? fab : '');   // el «+» va en el centro, entre las dos primeras pestañas y las dos últimas
     }).join('') + '</nav>';
   }
 
+  // Un campo de una línea (rows="1") crece desde ahí; el resto, desde 60px.
   function grow(el) {
     if (!el || el.tagName !== 'TEXTAREA') return;
     el.style.height = 'auto';
-    el.style.height = Math.max(el.scrollHeight, 60) + 'px';
+    el.style.height = Math.max(el.scrollHeight, el.getAttribute('rows') === '1' ? 0 : 60) + 'px';
   }
   function growAll(scope) {
     var t = scope.querySelectorAll('textarea');
@@ -49,6 +52,7 @@
     if (s === 'app') h += tabbar();
     root.innerHTML = h;
     growAll(root);
+    Bus.emit('pintado', s);
     if (ui.refocus) {
       var el = document.getElementById(ui.refocus);
       if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { } }
@@ -89,7 +93,9 @@
     if (f) f.focus();
   }
   function closeSheetCore() {
-    var back = lastFocus; lastFocus = null;
+    var back = lastFocus, prev = ui.sheet; lastFocus = null;
+    // una meta nueva que se cierra sin nada escrito no deja una «Meta sin nombre»
+    if (prev && prev.t === 'goal') Objetivos.descartarVacia(prev.k, prev.id);
     ui.sheet = null; renderSheet(); render();
     if (back) {
       var t = document.querySelector(back);
@@ -155,30 +161,30 @@
     return true;
   }
 
+  function selectorDe(el) {
+    var sel = '[data-a="' + el.getAttribute('data-a') + '"]';
+    ['data-id', 'data-s', 'data-k', 'data-day'].forEach(function (k) {
+      var v = el.getAttribute(k);
+      if (v != null && /^[A-Za-z0-9_-]*$/.test(v)) sel += '[' + k + '="' + v + '"]';
+    });
+    return sel;
+  }
+
   function armedDelete(el, run) {
     if (el.getAttribute('data-armed') === '1') { run(); return; }
+    var antes = el.innerHTML, conTexto = el.classList.contains('btn');
     el.setAttribute('data-armed', '1');
-    el.innerHTML = I('check', 17);
+    el.innerHTML = conTexto ? '¿Seguro? Pulsa otra vez' : I('check', 17);
     el.setAttribute('title', 'Pulsa otra vez para confirmar');
-    Pantalla.toast('Pulsa otra vez para confirmar.');
+    if (!conTexto) Pantalla.toast('Pulsa otra vez para confirmar.');
     setTimeout(function () {
       if (!el.parentNode) return;
-      el.removeAttribute('data-armed'); el.innerHTML = I('trash', 17);
+      el.removeAttribute('data-armed'); el.innerHTML = antes;
     }, 3500);
   }
 
   /* --------------------------------------------------------------- clics */
   document.addEventListener('click', function (e) {
-    /* escala de tres valores del Reality Check */
-    var three = e.target.closest('[data-rc3]');
-    if (three) {
-      var tk = three.getAttribute('data-rc3');
-      Chequeo.puntuar(tk, three.getAttribute('data-v'));
-      var sibs = document.querySelectorAll('[data-rc3="' + tk + '"]');
-      for (var z = 0; z < sibs.length; z++) sibs[z].setAttribute('aria-pressed', sibs[z] === three ? 'true' : 'false');
-      return;
-    }
-
     var el = e.target.closest('[data-a]');
     if (!el) return;
     var a = el.getAttribute('data-a'),
@@ -187,7 +193,14 @@
       v = el.getAttribute('data-v'),
       sid = el.getAttribute('data-s');
 
-    if (runAction(a, { el: el, e: e, id: id, k: k, v: v, sid: sid })) return;
+    // Marcar algo como hecho se nota: la pantalla se repinta, así que se busca la
+    // casilla nueva y da un pequeño salto si quedó marcada.
+    var casilla = el.getAttribute('role') === 'checkbox' ? selectorDe(el) : null;
+    if (runAction(a, { el: el, e: e, id: id, k: k, v: v, sid: sid })) {
+      var n = casilla && document.querySelector(casilla);
+      if (n && n.getAttribute('aria-checked') === 'true') n.classList.add('pop');
+      return;
+    }
   });
 
   function closeSheetSilent() {
@@ -234,6 +247,7 @@
     if (add === 'step') btn = document.querySelector('#sheet [data-a="stepAdd"]');
     if (add === 'win') btn = document.querySelector('[data-a="addWin"]');
     if (add === 'challenge') btn = document.querySelector('[data-a="addChallenge"]');
+    if (add === 'quick') btn = document.querySelector('#sheet [data-a="qSave"]');
     if (btn) btn.click();
   });
 

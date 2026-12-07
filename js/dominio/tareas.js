@@ -40,6 +40,10 @@
 
   function create(deps) {
     var repo = deps.repo, shift = deps.shift, uid = deps.uid;
+    // (opcional) hoy, para apuntar cuándo se completó algo: doneAt. Lo de antes no
+    // tiene fecha y no se le inventa.
+    var today = deps.today || function () { return ''; };
+    function marcarHecho(x, hecho) { x.done = hecho; if (hecho && today()) x.doneAt = today(); else delete x.doneAt; }
 
     /* --------------------------------------------------------- consultas */
     function find(day, id) { return byId(repo.day(day), id); }
@@ -90,6 +94,23 @@
       return out;
     }
 
+    // Pasos de metas sin hacer cuyo día ya pasó (dos semanas). Sin esto, un paso
+    // que no se hizo a tiempo desaparecía de Hoy y solo quedaba dentro de su meta.
+    function overdueSteps(today) {
+      var out = [];
+      for (var i = LIMITS.overdueDays; i >= 1; i--) {
+        var k = shift(today, -i);
+        goalsForDay(k).forEach(function (x) { if (x.s && !x.s.done && !x.g.done) out.push({ k: x.k, g: x.g, s: x.s, day: k }); });
+      }
+      return out;
+    }
+
+    // Lo que se hizo ese día: tareas y pasos de metas (para la revisión de la semana).
+    function doneOn(day) {
+      return repo.day(day).filter(isDone).length +
+        goalsForDay(day).filter(function (x) { return x.s && x.s.done; }).length;
+    }
+
     // Lo que queda por hacer ese día: tareas y pasos de metas.
     function pending(day) {
       return repo.day(day).filter(function (e) { return !isDone(e); }).length +
@@ -110,8 +131,25 @@
       return { ok: true, event: e };
     }
 
+    // Apuntar algo sin día: va directo a los pendientes sin fecha.
+    function addTodo(data) {
+      var title = String((data && data.title) || '').trim();
+      if (!title) return { ok: false, reason: 'empty' };
+      if (repo.todo().length >= LIMITS.todo) return { ok: false, reason: 'todoFull' };
+      var x = { id: uid(), title: title, kind: cleanKind(data.kind), goalId: '', sid: '' };
+      repo.setTodo([x].concat(repo.todo()));
+      return { ok: true, todo: x };
+    }
+
     function remove(day, id) {
+      var e = find(day, id);
       repo.setDay(day, without(repo.day(day), id));
+      return { ok: true, event: e };
+    }
+    // «Deshacer» de lo anterior.
+    function restore(day, e) {
+      if (!e) return { ok: false, reason: 'missing' };
+      repo.ensureDay(day).push(e);
       return { ok: true };
     }
 
@@ -119,15 +157,15 @@
       var e = find(day, id);
       if (!e) return { ok: false, reason: 'missing' };
       var nv = !isDone(e), st = stepLink(e);
-      e.done = nv;
-      if (st) st.done = nv;        // el paso de la meta se marca a la vez
+      marcarHecho(e, nv);
+      if (st) marcarHecho(st, nv);        // el paso de la meta se marca a la vez
       return { ok: true, done: nv };
     }
 
     function toggleStep(kind, gid, sid) {
       var g = byId(repo.goals(kind), gid), s = g && byId(g.steps || [], sid);
       if (!s) return { ok: false, reason: 'missing' };
-      s.done = !s.done;
+      marcarHecho(s, !s.done);
       return { ok: true, done: s.done };
     }
 
@@ -137,7 +175,7 @@
       if (!s) return { ok: false, reason: 'missing' };
       var day = s.due || fallbackDay;
       if (!hasRoom(day)) return { ok: false, reason: 'full' };
-      var e = { id: uid(), title: (g.name || 'Meta') + ' · ' + (s.name || 'paso'), goalId: g.id, sid: s.id, time: '', done: !!s.done, kind: 'task' };
+      var e = { id: uid(), title: s.name || 'Paso', goalId: g.id, sid: s.id, time: '', done: !!s.done, kind: 'task' };
       repo.ensureDay(day).push(e);
       return { ok: true, event: e };
     }
@@ -158,6 +196,9 @@
         if (st) st.due = to;
       } else {
         repo.setTodo([{ id: e.id, title: e.title, kind: e.kind, goalId: e.goalId || '', sid: e.sid || '' }].concat(repo.todo()));
+        // un paso sin día deja de tener fecha también en su meta
+        var st2 = stepLink(e);
+        if (st2) st2.due = '';
       }
       return { ok: true, to: to };
     }
@@ -181,13 +222,21 @@
     }
 
     function removeTodo(id) {
+      var x = byId(repo.todo(), id);
       repo.setTodo(without(repo.todo(), id));
+      return { ok: true, todo: x };
+    }
+    function restoreTodo(x) {
+      if (!x) return { ok: false, reason: 'missing' };
+      repo.setTodo([x].concat(repo.todo()));
       return { ok: true };
     }
 
-    // Trae a hoy todas las atrasadas sin hacer; las hechas se quedan en su día.
+    // Trae a hoy todas las atrasadas sin hacer (tareas y pasos de metas); las
+    // hechas se quedan en su día.
     function moveOverdue(today) {
       var moved = 0;
+      overdueSteps(today).forEach(function (x) { x.s.due = today; moved++; });
       for (var i = LIMITS.overdueDays; i >= 1; i--) {
         var day = shift(today, -i), keep = [];
         repo.day(day).forEach(function (x) {
@@ -201,15 +250,34 @@
       return { ok: moved > 0, moved: moved, reason: moved ? '' : 'full' };
     }
 
+    // Al final de un día que no dio para todo: lo atrasado y lo que queda de hoy
+    // pasa a `to`. Lo de hoy con hora no se mueve: seguramente ya pasó (una cita).
+    function postpone(today, to) {
+      var moved = 0;
+      var steps = overdueSteps(today).concat(goalsForDay(today).filter(function (x) { return x.s && !x.s.done && !x.g.done; }));
+      for (var i = LIMITS.overdueDays; i >= 0; i--) {
+        var day = shift(today, -i), keep = [];
+        repo.day(day).forEach(function (x) {
+          if (!isDone(x) && !(i === 0 && x.time) && hasRoom(to)) {
+            repo.ensureDay(to).push(x); moved++;
+            var st = stepLink(x); if (st) st.due = to;
+          } else keep.push(x);
+        });
+        if (repo.day(day).length) repo.setDay(day, keep);
+      }
+      steps.forEach(function (x) { x.s.due = to; moved++; });
+      return { ok: moved > 0, moved: moved, reason: moved ? '' : 'none' };
+    }
+
     return {
       queries: {
         find: find, goalById: goalById, stepLink: stepLink, isDone: isDone, linked: linked,
-        goalsForDay: goalsForDay, overdue: overdue, pending: pending
+        goalsForDay: goalsForDay, overdue: overdue, overdueSteps: overdueSteps, doneOn: doneOn, pending: pending
       },
       commands: {
-        add: add, remove: remove, toggle: toggle, toggleStep: toggleStep,
+        add: add, addTodo: addTodo, remove: remove, restore: restore, toggle: toggle, toggleStep: toggleStep,
         materializeStep: materializeStep, move: move, setTime: setTime,
-        pullTodo: pullTodo, removeTodo: removeTodo, moveOverdue: moveOverdue
+        pullTodo: pullTodo, removeTodo: removeTodo, restoreTodo: restoreTodo, moveOverdue: moveOverdue, postpone: postpone
       }
     };
   }

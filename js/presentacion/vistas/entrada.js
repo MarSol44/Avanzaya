@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Pantallas de entrada: inicio, sesión, registro, Reality Check,
+   Pantallas de entrada: inicio, sesión, registro, chequeo de vida,
    Mi Yo del Futuro y la comparación Hoy vs 5 años.
    ========================================================================== */
 (function () {
@@ -56,46 +56,37 @@
     return '<div class="scroll nonav" style="display:flex;flex-direction:column;justify-content:center;min-height:100dvh;gap:26px;padding-top:40px">' +
       '<div class="stack" style="gap:18px">' + mark() +
       '<div class="brand">Brújula de Vida</div>' +
-      '<p class="hero-quote" style="text-align:center;color:var(--ink-2);font-size:1.05rem">“Organiza tus sueños y metas.”</p>' +
-      '</div>' +
+      '<div class="stack sm" style="text-align:center;gap:10px">' +
+      '<p class="hero-quote">No tienes que tener toda tu vida resuelta.</p>' +
+      '<p class="muted" style="max-width:34ch;margin:0 auto">Solo necesitas descubrir qué es importante para ti y dar el siguiente paso.</p>' +
+      '</div></div>' +
       '<div class="stack sm" style="margin-top:18px">' +
       '<button class="btn accent block" data-a="go" data-s="login" style="padding:15px 20px;font-size:16px">Iniciar sesión</button>' +
       '<button class="btn soft block" data-a="go" data-s="register" style="padding:15px 20px;font-size:16px">Regístrate</button>' +
       '</div>' +
-      '<div class="stack sm" style="align-items:center;gap:4px">' +
-      '<button class="btn ghost sm" data-a="guest">Probar sin cuenta</button>' +
-      '<p class="tiny" style="text-align:center;max-width:34ch;margin:0 auto">Sin cuenta, lo que escribas se queda solo en este dispositivo. Con cuenta, se sincroniza en la nube para usarlo en otros.</p>' +
-      '</div>' +
+      redes() +
+      '<p class="tiny" style="text-align:center;max-width:34ch;margin:0 auto">Tres preguntas y tendrás tu primer paso. Tus datos se guardan en tu cuenta y los tienes en todos tus dispositivos.</p>' +
       '</div>';
   };
 
   /* -------------------------------------------- cuentas: redes y tipo de acceso */
+  // Logos de Google y Facebook en sus colores: son marcas, no iconos de la app
+  // (por eso no van en iconos.js, que es de trazo y de un solo color).
+  var LOGO = {
+    google: '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">' +
+      '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
+      '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>' +
+      '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>' +
+      '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
+    facebook: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="11.5" fill="#fff"/>' +
+      '<path fill="#1877F2" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.413c0-3.026 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.264h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg>'
+  };
   function redes() {
     return '<div class="redes">' +
-      '<button class="btn soft block" type="button" data-a="google">Continuar con Google</button>' +
-      '<button class="btn soft block" type="button" data-a="facebook">Continuar con Facebook</button></div>';
+      '<button class="btn soft block" type="button" data-a="google">' + LOGO.google + 'Continuar con Google</button>' +
+      '<button class="btn soft block" type="button" data-a="facebook">' + LOGO.facebook + 'Continuar con Facebook</button></div>';
   }
-  // Con qué se crea la cuenta. El controlador cambia el campo sin repintar,
-  // para no borrar lo ya escrito.
-  V.REG_TIPOS = {
-    email: { tab: 'Correo', label: 'Correo electrónico', type: 'email', auto: 'email', mode: 'email', ph: 'tu@correo.com', hint: '' },
-    tel: { tab: 'Teléfono', label: 'Teléfono', type: 'tel', auto: 'tel', mode: 'tel', ph: '+34 600 123 456',
-      hint: 'Con el prefijo del país. No se verifica ni recibe mensajes, y sin correo no se puede recuperar la contraseña: apúntala bien.' },
-    usuario: { tab: 'Usuario', label: 'Nombre de usuario', type: 'text', auto: 'username', mode: 'text', ph: 'p. ej. mari_23',
-      hint: 'De 3 a 30 caracteres: letras sin tildes, números, punto, guion o guion bajo. Sin correo no se puede recuperar la contraseña: apúntala bien.' }
-  };
-  function tipoRegistro() {
-    var tipo = V.REG_TIPOS[ui.regTipo] ? ui.regTipo : 'email', d = V.REG_TIPOS[tipo];
-    return '<div class="field"><span>Crear la cuenta con</span>' +
-      '<div class="seg" role="tablist" aria-label="Crear la cuenta con">' +
-      ['email', 'tel', 'usuario'].map(function (k) {
-        return '<button type="button" role="tab" data-a="regTipo" data-v="' + k + '" aria-selected="' + (k === tipo) + '">' + V.REG_TIPOS[k].tab + '</button>';
-      }).join('') + '</div></div>' +
-      '<label class="field"><span id="rgIdLabel">' + d.label + '</span>' +
-      '<input class="inp" type="' + d.type + '" id="rgMail" autocomplete="' + d.auto + '" inputmode="' + d.mode + '" autocapitalize="none" spellcheck="false" placeholder="' + d.ph + '"></label>' +
-      '<p class="tiny" id="rgIdHint"' + (d.hint ? '' : ' hidden') + '>' + d.hint + '</p>';
-  }
-
   /* ----------------------------------------------------------- iniciar sesión */
   V.login = function () {
     var t = ui.showPw ? 'text' : 'password';
@@ -103,19 +94,55 @@
       '<button class="iconbtn" data-a="go" data-s="splash" aria-label="Volver">' + I('left') + '</button>' +
       '<h1>Iniciar sesión</h1></div></div>' +
       '<div class="scroll nonav"><form class="stack" id="loginForm" novalidate>' +
-      '<label class="field"><span>Correo, teléfono o usuario</span>' +
-      '<input class="inp" type="text" id="liMail" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu@correo.com, +34 600… o tu usuario"></label>' +
+      '<label class="field"><span>Correo electrónico</span>' +
+      // el correo de la última cuenta ya escrito (también si la sesión caducó sola)
+      '<input class="inp" type="email" id="liMail" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="tu@correo.com" value="' +
+      esc(ui.loginEmail || (S.account && S.account.login === 'email' ? S.account.email || '' : '')) + '"></label>' +
       '<label class="field"><span>Contraseña</span><span class="pwwrap">' +
       '<input class="inp" type="' + t + '" id="liPass" autocomplete="current-password" placeholder="Tu contraseña">' +
       '<button type="button" class="pweye" data-a="togglepw" aria-label="Ver u ocultar contraseña">' + I(ui.showPw ? 'eyeOff' : 'eye', 19) + '</button>' +
       '</span></label>' +
       '<label class="checkrow"><input type="checkbox" id="liKeep" checked>Mantener la sesión iniciada</label>' +
       '<p id="liErr" class="tiny" style="color:var(--bad);min-height:16px"></p>' +
+      '<button class="btn ghost sm" type="button" data-a="reenviar" id="liReenviar" hidden style="align-self:flex-start">Reenviar el correo de confirmación</button>' +
       '<button class="btn block" type="submit" data-a="dologin">Iniciar sesión</button>' +
       redes() +
       '<button class="btn ghost block" type="button" data-a="forgot">¿Olvidaste tu contraseña?</button>' +
       '<button class="btn soft block" type="button" data-a="go" data-s="register">Crear una cuenta nueva</button>' +
-      '<p class="notice">Al entrar, tus datos se sincronizan con tu copia en la nube (Supabase). La contraseña protege el acceso a la app, pero no cifra lo guardado en este navegador. Más en la <a href="#" data-a="legal" data-doc="privacidad">Política de privacidad</a>.</p>' +
+      '<p class="tiny">Tus datos se guardan en tu cuenta y los tienes en todos tus dispositivos. Más en la <a href="#" data-a="legal" data-doc="privacidad">Política de privacidad</a>.</p>' +
+      '</form></div>';
+  };
+
+  /* ------------------------------------------ revisa tu correo (tras registrarse) */
+  V.confirmar = function () {
+    return '<div class="appbar"><div class="appbar-row">' +
+      '<button class="iconbtn" data-a="go" data-s="splash" aria-label="Volver">' + I('left') + '</button>' +
+      '<h1>Confirma tu correo</h1></div></div>' +
+      '<div class="scroll nonav"><div class="stack">' +
+      '<span style="color:var(--accent);margin:8px auto 0">' + I('mail', 44) + '</span>' +
+      '<p class="hero-quote" style="text-align:center">Revisa tu correo</p>' +
+      '<p class="muted" style="text-align:center">Te enviamos un enlace a <strong>' + esc(ui.confirmEmail || '') + '</strong>. Ábrelo para activar tu cuenta y después inicia sesión.</p>' +
+      '<p class="tiny" style="text-align:center">¿No llega? Mira en spam o pide otro.</p>' +
+      '<p id="cfMsg" class="tiny" style="text-align:center;min-height:16px"></p>' +
+      '<button class="btn accent block" data-a="cfLogin">Ya lo confirmé: iniciar sesión</button>' +
+      '<button class="btn ghost block" data-a="reenviar">Reenviar el correo</button>' +
+      '</div></div>';
+  };
+
+  /* --------------------------------- nueva contraseña (viene del enlace) */
+  V.nuevaClave = function () {
+    var t = ui.showPw ? 'text' : 'password';
+    return '<div class="appbar"><div class="appbar-row"><h1>Nueva contraseña</h1></div></div>' +
+      '<div class="scroll nonav"><form class="stack" id="claveForm" novalidate>' +
+      '<label class="field"><span>Nueva contraseña</span><span class="pwwrap">' +
+      '<input class="inp" type="' + t + '" id="ncPass" autocomplete="new-password" placeholder="Mínimo 8 caracteres">' +
+      '<button type="button" class="pweye" data-a="togglepw" aria-label="Ver u ocultar contraseña">' + I(ui.showPw ? 'eyeOff' : 'eye', 19) + '</button>' +
+      '</span></label>' +
+      '<label class="field"><span>Repítela</span>' +
+      '<input class="inp" type="' + t + '" id="ncPass2" autocomplete="new-password" placeholder="Repite la contraseña"></label>' +
+      '<p id="ncErr" class="tiny" style="color:var(--bad);min-height:16px"></p>' +
+      '<button class="btn block" type="submit" data-a="doNuevaClave">Guardar contraseña</button>' +
+      '<button class="btn ghost block" type="button" data-a="cancelarClave">Ahora no</button>' +
       '</form></div>';
   };
 
@@ -125,12 +152,13 @@
     var t = ui.showPw ? 'text' : 'password';
     return '<div class="appbar"><div class="appbar-row">' +
       '<button class="iconbtn" data-a="go" data-s="splash" aria-label="Volver">' + I('left') + '</button>' +
-      '<h1>Crear cuenta</h1></div>' +
-      '<div class="stepper"><div class="track"><span style="width:50%"></span></div><span class="n">Paso 1 de 2</span></div></div>' +
+      '<h1>Crear cuenta</h1></div></div>' +
       '<div class="scroll nonav"><form class="stack" id="regForm" novalidate>' +
       '<label class="field"><span>Nombre</span>' +
       '<input class="inp" id="rgName" autocomplete="given-name" placeholder="Solo tu nombre"></label>' +
-      tipoRegistro() +
+      '<label class="field"><span>Correo electrónico</span>' +
+      '<input class="inp" type="email" id="rgMail" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="tu@correo.com"></label>' +
+      '<p class="tiny">Te enviaremos un enlace para confirmarlo.</p>' +
       '<label class="field"><span>Contraseña</span><span class="pwwrap">' +
       '<input class="inp" type="' + t + '" id="rgPass" autocomplete="new-password" placeholder="Mínimo 8 caracteres">' +
       '<button type="button" class="pweye" data-a="togglepw" aria-label="Ver u ocultar contraseña">' + I(ui.showPw ? 'eyeOff' : 'eye', 19) + '</button>' +
@@ -153,8 +181,7 @@
       : '<div class="avatar">' + esc((S.account && S.account.name ? S.account.name : '·').charAt(0).toUpperCase()) + '</div>';
     return '<div class="appbar"><div class="appbar-row">' +
       '<h1>Tu perfil</h1>' +
-      '<button class="iconbtn" data-a="enterApp" aria-label="Saltar este paso">' + I('x') + '</button></div>' +
-      '<div class="stepper"><div class="track"><span style="width:100%"></span></div><span class="n">Paso 2 de 2</span></div></div>' +
+      '<button class="iconbtn" data-a="enterApp" aria-label="Saltar este paso">' + I('x') + '</button></div></div>' +
       '<div class="scroll nonav"><div class="stack">' +
       '<p class="muted">Nada de esto bloquea el acceso. Puedes cambiarlo cuando quieras desde Perfil.</p>' +
       '<div class="row" style="gap:16px">' + av +
@@ -178,7 +205,8 @@
   }
   V.guessTz = guessTz;
 
-  /* ------------------------------------------------------------ reality check */
+  /* ------------------------------------------------------------ chequeo de vida */
+  V.RC_INICIAL = 5;   // donde empieza cada deslizador
   V.rc = function () {
     var a = Revision.AREAS[ui.rcStep], d = S.rcDraft || (S.rcDraft = Revision.newDraft());
     var n = Revision.AREAS.length, pct = (ui.rcStep + 1) / n * 100;
@@ -191,34 +219,23 @@
       '<span class="n">' + (ui.rcStep + 1) + ' de ' + n + '</span></div></div>';
 
     h += '<div class="scroll nonav"><div class="stack lg">';
-    h += '<p class="hero-quote" style="text-align:center;color:var(--ink-2)">“' + esc(a.lead) + '”</p>';
+    h += '<p class="hero-quote" style="text-align:center;color:var(--ink-2)">' + esc(a.lead) + '</p>';
     h += '<div class="card"><div class="stack">' +
       '<div class="sect-title"><span style="font-size:1.3em">' + a.emoji + '</span>' + esc(a.title) + '</div>';
 
     (a.sliders || []).forEach(function (s) {
-      var v = d.scores[s.k] == null ? 5 : +d.scores[s.k];
+      var v = d.scores[s.k] == null ? V.RC_INICIAL : +d.scores[s.k];
       h += '<div class="stack sm">' +
         '<span style="font-size:13.5px;font-weight:600;color:var(--ink-2)">' + esc(s.q) + '</span>' +
         '<div class="row" style="gap:16px"><span class="scaleval" data-sv="' + s.k + '">' + v + '</span>' +
         '<input class="slider grow" type="range" min="1" max="10" step="1" value="' + v + '" data-rc="' + s.k + '" ' +
         'style="--v:' + ((v - 1) / 9 * 100) + '%" aria-label="' + esc(s.q) + '"></div>' +
-        '<div class="scalerow"><span>1 · muy insatisfecho</span><span>10 · pleno</span></div></div>';
+        '<div class="scalerow"><span>1 · muy mal</span><span>10 · muy bien</span></div></div>';
     });
-
-    if (a.three) {
-      var cur = d.scores[a.three.k];
-      var opts = [['2', 'Muy mal', '😖'], ['5.5', 'Neutral', '😐'], ['9', 'Muy bien', '😄']];
-      h += '<div class="stack sm"><span style="font-size:13.5px;font-weight:600;color:var(--ink-2)">' + esc(a.three.q) + '</span><div class="seg3">';
-      opts.forEach(function (o) {
-        h += '<button type="button" data-rc3="' + a.three.k + '" data-v="' + o[0] + '" aria-pressed="' + (String(cur) === o[0]) + '">' +
-          '<span class="e">' + o[2] + '</span>' + o[1] + '</button>';
-      });
-      h += '</div></div>';
-    }
 
     if (a.adjectives) {
       h += '<label class="field"><span>Escribe 5 adjetivos que te describan hoy</span>' +
-        '<input class="inp" data-rcadj value="' + esc(d.adjectives || '') + '" placeholder="curiosa, dispersa, tenaz, impaciente, leal"></label>';
+        '<input class="inp" data-rcadj value="' + esc(d.adjectives || '') + '" placeholder="tenaz, amable, impaciente, leal, alegre"></label>';
     }
 
     var open = ui.rcOpen ? 'true' : 'false';
@@ -264,8 +281,8 @@
     h += '<div class="card"><div class="stack"><div class="sect-title">' + I('chart') + 'Área por área</div><div class="barlist">';
     rows.forEach(function (x) {
       var v = x.v == null ? 0 : x.v;
-      h += '<div class="barrow"><span class="bl">' + x.c.emoji + ' ' + esc(x.c.name.split(' (')[0]) + '</span>' +
-        '<span class="bar grow"><span style="width:' + (v * 10) + '%;background:' + x.c.color + '"></span></span>' +
+      h += '<div class="barrow"><span class="bl">' + esc(x.c.emoji) + ' ' + esc(x.c.name.split(' (')[0]) + '</span>' +
+        '<span class="bar grow"><span style="width:' + (v * 10) + '%;background:' + esc(x.c.color) + '"></span></span>' +
         '<span class="bv num" style="color:' + (x.v == null ? 'var(--ink-2)' : 'var(--ink)') + '">' + (x.v == null ? '—' : (Math.round(v * 10) / 10)) + '</span></div>';
     });
     h += '</div></div></div>';
@@ -274,7 +291,18 @@
       h += '<div class="card sunk"><div class="stack sm"><div class="label">Lo que más pide atención</div>' +
         '<p style="font-size:14px;line-height:1.55">Hoy tus dos áreas más bajas son <strong>' +
         weak.map(function (w) { return esc(w.c.name.split(' (')[0]); }).join('</strong> y <strong>') +
-        '</strong>. No hace falta arreglarlo todo: empieza por una.</p></div></div>';
+        '</strong>. No hace falta arreglarlo todo: empieza por una.</p>' +
+        // del diagnóstico a la acción. Si se llegó desde la bienvenida («No lo tengo
+        // claro»), se elige por qué área empezar y se sigue allí; si no, una meta en
+        // esa área (o la que ya hay)
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' + weak.map(function (w) {
+          var n = w.c.name.split(' (')[0], g = S.goalsS.filter(function (x) { return x.cat === w.c.id && !x.done; })[0];
+          if (!Bienvenida.datos().done) return '<button class="btn accent sm" data-a="bvDesdeChequeo" data-c="' + esc(w.c.id) + '">' + esc(w.c.emoji) + ' Empezar por ' + esc(n) + '</button>';
+          return g ? '<button class="btn ghost sm" data-a="openGoal" data-k="S" data-id="' + esc(g.id) + '">' + esc(w.c.emoji) + ' Ver tu meta de ' + esc(n) + '</button>'
+            : '<button class="btn ghost sm" data-a="metaDeArea" data-c="' + esc(w.c.id) + '">' + I('plus', 15) + 'Una meta en ' + esc(n) + '</button>';
+        }).join('') + '</div>' +
+        (!Bienvenida.datos().done ? '<button class="btn ghost sm" data-a="bvSeguir" style="align-self:flex-start">Prefiero elegir otra área</button>' : '') +
+        '</div></div>';
     }
 
     if (S.rc.length > 1 && !fromHistory) {
@@ -309,7 +337,7 @@
     S.cats.forEach(function (c) {
       var f = S.future[c.id] || {};
       h += '<button class="goal" data-a="openFuture" data-c="' + esc(c.id) + '">' +
-        '<span class="thumb" style="background:' + c.color + '22">' + c.emoji + '</span>' +
+        '<span class="thumb" style="background:' + esc(c.color) + '22">' + esc(c.emoji) + '</span>' +
         '<span class="grow"><span class="gname" style="display:block">' + esc(c.name) + '</span>' +
         '<span class="muted" style="display:block;margin-top:3px;font-size:12.5px">' +
         (f.goal ? '“' + esc(f.goal) + '”' : 'Cómo quiero sentirme y vivir aquí') + '</span></span>' +
@@ -353,7 +381,7 @@
       '<div><div class="vt">En 5 años</div>' +
       (fut.length
         ? '<div class="stack sm">' + fut.slice(0, 4).map(function (f) {
-            return '<div class="row" style="gap:7px;align-items:flex-start"><span>' + f.c.emoji + '</span>' +
+            return '<div class="row" style="gap:7px;align-items:flex-start"><span>' + esc(f.c.emoji) + '</span>' +
               '<span style="font-size:12.5px;line-height:1.4">' + esc(f.g) + '</span></div>';
           }).join('') + (fut.length > 4 ? '<span class="tiny">y ' + (fut.length - 4) + ' más</span>' : '') + '</div>'
         : '<p class="tiny">Aún no definiste tus metas de 5 años.</p>') +
@@ -373,6 +401,8 @@
   V.screen('splash', V.splash);
   V.screen('login', V.login);
   V.screen('register', V.register);
+  V.screen('nuevaClave', V.nuevaClave);
+  V.screen('confirmar', V.confirmar);
   V.screen('rc', V.rc);
   V.screen('rcsum', function () { return V.rcsum(UIState.viewRC); });
   V.screen('future', V.future);

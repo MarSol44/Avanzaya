@@ -4,7 +4,7 @@
 
    Cuando cambies la app, sube VERSION un número. Eso basta. */
 
-var VERSION = 'brujula-v23';
+var VERSION = 'brujula-v49';
 var SHELL   = VERSION + '-shell';
 var FUENTES = VERSION + '-fuentes';
 
@@ -19,9 +19,14 @@ var PRECACHE = [
   '/js/dominio/tareas.js',
   '/js/dominio/metas.js',
   '/js/dominio/rutinas.js',
+  '/js/dominio/migraciones.js',
   '/js/dominio/areas.js',
   '/js/dominio/revision.js',
   '/js/dominio/identidad.js',
+  '/js/dominio/bienvenida.js',
+  '/js/infraestructura/entorno-guardia.js',
+  '/js/infraestructura/entorno.js',
+  '/js/presentacion/aviso-entorno.js',
   '/js/infraestructura/seguridad.js',
   '/js/infraestructura/almacen.js',
   '/js/infraestructura/preferencias.js',
@@ -35,7 +40,7 @@ var PRECACHE = [
   '/js/aplicacion/vision.js',
   '/js/aplicacion/progreso.js',
   '/js/aplicacion/chequeo.js',
-  '/js/presentacion/frases.js',
+  '/js/aplicacion/bienvenida.js',
   '/js/presentacion/iconos.js',
   '/js/presentacion/estado-ui.js',
   '/js/presentacion/formato.js',
@@ -47,6 +52,7 @@ var PRECACHE = [
   '/js/presentacion/vistas/vision.js',
   '/js/presentacion/vistas/perfil.js',
   '/js/presentacion/vistas/hojas.js',
+  '/js/presentacion/vistas/bienvenida.js',
   '/js/presentacion/interfaz.js',
   '/js/presentacion/controladores/navegacion.js',
   '/js/presentacion/controladores/hoy.js',
@@ -55,6 +61,7 @@ var PRECACHE = [
   '/js/presentacion/controladores/progreso.js',
   '/js/presentacion/controladores/entrada.js',
   '/js/presentacion/controladores/perfil.js',
+  '/js/presentacion/controladores/bienvenida.js',
   '/js/presentacion/pwa.js',
   '/js/arranque.js',
   '/js/infraestructura/nube-supabase.js',
@@ -107,7 +114,11 @@ self.addEventListener('push', function (e) {
 
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
-  var url = (e.notification.data && e.notification.data.url) || '/';
+  var url = '/';
+  try {
+    var pedida = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
+    if (pedida.origin === self.location.origin) url = pedida.pathname + pedida.search;
+  } catch (err) { }
   e.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {

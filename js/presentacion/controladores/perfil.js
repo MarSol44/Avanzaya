@@ -29,9 +29,30 @@
   action('pushReminder', function () { Recordatorio.alternar(); });
   action('saveAccount', function () { Cuentas.guardarAhora(); Pantalla.toast('Cambios guardados.'); });
   action('logout', function () {
+    // al volver a entrar, el correo ya está escrito: solo falta la contraseña
+    var a = Datos.estado().account;
+    ui.loginEmail = a && a.login === 'email' ? a.email || '' : '';
     Cuentas.cerrarSesion();
     ui.screen = 'splash'; render(); window.scrollTo(0, 0);
     Pantalla.toast('Sesión cerrada. Tus datos siguen en este dispositivo.');
+  });
+
+  /* --- eliminar la cuenta --- */
+  action('sheetEliminar', function () { openSheet({ t: 'eliminar' }); });
+  action('doEliminar', function () {
+    if (isBusy()) return;
+    var msg = document.getElementById('elMsg');
+    var r = Cuentas.eliminarCuenta(val('elPass'), val('elConfirma'));
+    if (!r.espera) { msg.textContent = r.msg; return; }
+    setBusy(true); msg.style.color = 'var(--ink-2)'; msg.textContent = 'Eliminando…';
+    busyBtn('#sheet [data-a="doEliminar"]', true, 'Eliminando…');
+    r.espera.then(function (res) {
+      setBusy(false); busyBtn('#sheet [data-a="doEliminar"]', false);
+      if (!res.ok) { msg.style.color = 'var(--bad)'; msg.textContent = res.msg; return; }
+      ui.sheet = null; renderSheet(); popNav('sheet');
+      ui.screen = 'splash'; ui.tab = 'hoy'; render(); window.scrollTo(0, 0);
+      Pantalla.toast('Tu cuenta se ha eliminado.');
+    });
   });
 
   /* --- áreas de vida --- */
@@ -45,6 +66,10 @@
     var r = Ajustes.areaNueva(val('ncEmoji'), val('ncName'), ui.newCatColor);
     if (!r.ok) { Pantalla.toast('Ponle un nombre al área.'); return; }
     closeSheet(); Pantalla.toast('Área creada.');
+  });
+  action('areaClave', function (c) {
+    if (Ajustes.areaClave(c.id).lleno) { Pantalla.toast('Ya tienes tres importantes: quita una antes de marcar otra.'); return; }
+    render();
   });
   action('catDel', function (c) {
     armedDelete(c.el, function () { Ajustes.areaBorrar(c.id); render(); });
