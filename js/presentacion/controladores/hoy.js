@@ -136,7 +136,9 @@
   UI.onChange('qDate', function (c) { quick().date = c.el.value; UI.renderSheet(); });
   UI.onInput('qTitle', function (c) { quick().title = c.el.value; });
   UI.onInput('qTime', function (c) { quick().time = c.el.value; });
-  UI.onChange('qTime', function (c) { quick().time = c.el.value; });
+  UI.onChange('qTime', function (c) { quick().time = c.el.value; UI.renderSheet(); });
+  UI.onInput('qEnd', function (c) { quick().end = c.el.value; });
+  UI.onChange('qEnd', function (c) { quick().end = c.el.value; UI.renderSheet(); });
 
   // Apunta lo escrito donde toca. Devuelve true si se apuntó.
   function apuntar() {
@@ -147,9 +149,9 @@
       r = Tasks.addTodo({ title: q.title, kind: 'task' });
     } else if (q.when === 'fecha') {
       if (!q.date || q.date < Dates.today()) { Pantalla.toast('Elige hoy o un día que aún no haya pasado.'); return false; }
-      r = Tasks.add(q.date, { title: q.title, time: q.time });
+      r = Tasks.add(q.date, { title: q.title, time: q.time, end: q.end });
     } else {
-      r = Tasks.add(q.when === 'manana' ? Dates.shift(Dates.today(), 1) : Dates.today(), { title: q.title, time: q.time });
+      r = Tasks.add(q.when === 'manana' ? Dates.shift(Dates.today(), 1) : Dates.today(), { title: q.title, time: q.time, end: q.end });
     }
     if (!r.ok) { explain(r); return false; }
     return true;
@@ -283,5 +285,10 @@
   UI.onChange('evtime', function (c) {
     var el = c.el, id = c.id, k = c.k, sid = c.sid, g;
     if (Tasks.setTime(el.getAttribute('data-day'), id, el.value).ok) render(); return;
+  });
+  UI.onChange('evend', function (c) {
+    var el = c.el, r = Tasks.setEnd(el.getAttribute('data-day'), c.id, el.value);
+    if (!r.ok) Bus.emit('aviso', r.reason === 'start' ? 'Pon primero la hora de inicio.' : 'La hora de fin tiene que ser después de la de inicio.');
+    render();
   });
 })();

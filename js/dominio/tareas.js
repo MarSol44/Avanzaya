@@ -36,6 +36,8 @@
     return null;
   }
   function cleanTime(t) { return TIME.test(t || '') ? t : ''; }
+  // Hora de fin: solo si hay hora de inicio y es posterior a ella.
+  function cleanEnd(start, end) { start = cleanTime(start); end = cleanTime(end); return start && end && end > start ? end : ''; }
   function cleanKind(k) { return k === 'appt' ? 'appt' : 'task'; }
 
   function create(deps) {
@@ -126,7 +128,7 @@
       if (!title) return { ok: false, reason: 'empty' };
       if (!DATE.test(day || '')) return { ok: false, reason: 'date' };
       if (!hasRoom(day)) return { ok: false, reason: 'full' };
-      var e = { id: uid(), title: title, goalId: '', sid: '', time: cleanTime(data.time), done: false, kind: cleanKind(data.kind) };
+      var e = { id: uid(), title: title, goalId: '', sid: '', time: cleanTime(data.time), end: cleanEnd(data.time, data.end), done: false, kind: cleanKind(data.kind) };
       repo.ensureDay(day).push(e);
       return { ok: true, event: e };
     }
@@ -207,6 +209,15 @@
       var e = find(day, id);
       if (!e) return { ok: false, reason: 'missing' };
       e.time = cleanTime(time);
+      e.end = cleanEnd(e.time, e.end);   // sin inicio (o fin ya no posterior) no hay fin
+      return { ok: true };
+    }
+
+    function setEnd(day, id, end) {
+      var e = find(day, id);
+      if (!e) return { ok: false, reason: 'missing' };
+      if (end && !cleanEnd(e.time, end)) return { ok: false, reason: e.time ? 'order' : 'start' };
+      e.end = cleanEnd(e.time, end);
       return { ok: true };
     }
 
@@ -276,7 +287,7 @@
       },
       commands: {
         add: add, addTodo: addTodo, remove: remove, restore: restore, toggle: toggle, toggleStep: toggleStep,
-        materializeStep: materializeStep, move: move, setTime: setTime,
+        materializeStep: materializeStep, move: move, setTime: setTime, setEnd: setEnd,
         pullTodo: pullTodo, removeTodo: removeTodo, restoreTodo: restoreTodo, moveOverdue: moveOverdue, postpone: postpone
       }
     };

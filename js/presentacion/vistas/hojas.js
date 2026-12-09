@@ -511,7 +511,10 @@
     } else if (sin) {
       h += '<p class="muted">Queda en «Pendientes sin fecha», dentro del plan de Hoy. No se te pierde.</p>';
     } else {
-      h += '<label class="field"><span>Hora (opcional)</span><input class="inp" type="time" data-f="qTime" value="' + esc(q.time) + '"></label>';
+      h += '<div class="qk-row" style="gap:10px">' +
+        '<label class="field grow"><span>Hora (opcional)</span><input class="inp" type="time" data-f="qTime" value="' + esc(q.time) + '"></label>' +
+        '<label class="field grow"><span>Hasta (opcional)</span><input class="inp" type="time" data-f="qEnd" value="' + esc(q.end || '') + '"' + (q.time ? '' : ' disabled') + ' aria-label="Hora de fin (opcional)"></label></div>' +
+        (q.time && q.end && q.end <= q.time ? '<p class="muted bad">La hora de fin tiene que ser después de la de inicio.</p>' : '');
     }
     h += '<div class="qk-row qk-btns"><button class="btn accent grow" data-a="qSave" style="padding:15px 20px">' + I('check', 19) + 'Guardar</button>' +
       '<button class="btn soft" data-a="qMore" style="padding:15px 20px">' + I('plus', 18) + 'Y otra</button></div>';

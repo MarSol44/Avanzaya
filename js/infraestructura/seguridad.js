@@ -342,6 +342,7 @@ var Sec = (function () {
         return {
           id: idOf(x.id), title: s(x.title, 400), goalId: x.goalId ? idOf(x.goalId) : '', sid: s(x.sid, 40),
           time: /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) ? x.time : '',
+          end: /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.end) && x.end > x.time ? x.end : '',
           done: !!x.done, kind: x.kind === 'appt' ? 'appt' : 'task', doneAt: x.done && dateOf(x.doneAt) || undefined
         };
       });

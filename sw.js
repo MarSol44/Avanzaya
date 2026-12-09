@@ -4,7 +4,7 @@
 
    Cuando cambies la app, sube VERSION un número. Eso basta. */
 
-var VERSION = 'brujula-v49';
+var VERSION = 'brujula-v50';
 var SHELL   = VERSION + '-shell';
 var FUENTES = VERSION + '-fuentes';
 
