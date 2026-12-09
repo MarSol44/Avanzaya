@@ -120,3 +120,27 @@ copia a ningún sitio.
 `supabase/migrations/20261109000000_esquema_base.sql` y
 `supabase/configurar-project-url.sql` son exactamente lo que se aplicó en DEV
 y en PROD el 16 de noviembre de 2026 (verificado: mismo esquema, 0 usuarios).
+
+## Copias de seguridad (GitHub Actions)
+
+`.github/workflows/respaldo-diario.yml` copia cada día (03:17 Lima) DEV y PROD:
+esquema y datos de `public` y las cuentas (`auth.users`, `auth.identities`).
+Cada copia se **restaura en una base vacía dentro del propio trabajo** y se
+comparan los recuentos; si no coinciden, el trabajo falla. Después se cifra
+(AES-256) y se guarda 30 días como artefacto.
+
+Para activarla (una vez):
+1. Supabase → cada proyecto → **Connect** → *Session pooler* → copia la cadena
+   (si no sabes la contraseña de la base: Project Settings → Database → Reset).
+2. GitHub → el repositorio → Settings → Secrets and variables → Actions →
+   *New repository secret*: `SUPABASE_DB_URL_PROD`, `SUPABASE_DB_URL_DEV`,
+   `BACKUP_PASSPHRASE` (frase larga; guárdala también en tu gestor de contraseñas).
+3. El archivo tiene que estar en `main` para que se ejecute cada día.
+
+Recuperar una copia:
+```bash
+gpg -d respaldo-prod-AAAA-MM-DD.tar.gpg > copia.tar && tar -xf copia.tar
+pg_restore --no-owner --no-privileges -d "<cadena de la base destino>" copia/public.dump
+pg_restore --no-owner --no-privileges --data-only -d "<cadena de la base destino>" copia/auth.dump
+```
+Restaurar en PROD es una operación destructiva: solo con tu aprobación.

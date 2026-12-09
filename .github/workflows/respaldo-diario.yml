@@ -1,0 +1,96 @@
+# Brújula de Vida — copia de seguridad diaria de las bases de DEV y PROD.
+#
+# El repositorio es PÚBLICO: la copia se cifra (AES-256, gpg) antes de
+# guardarse como artefacto, y el registro no muestra datos ni recuentos.
+# Sin la frase BACKUP_PASSPHRASE la copia es ilegible.
+#
+# Secretos (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL_PROD  cadena «Session pooler» del proyecto PROD (con su contraseña)
+#   SUPABASE_DB_URL_DEV   ídem del proyecto DEV
+#   BACKUP_PASSPHRASE     frase larga para cifrar; guárdala también fuera de GitHub
+#
+# Qué se copia: esquema y datos de «public» (states, push_subscriptions) y los
+# datos de auth.users y auth.identities (las cuentas).
+# Prueba de recuperación en cada ejecución: la copia se restaura en una base
+# PostgreSQL 17 vacía dentro del propio trabajo y se comparan los recuentos.
+name: Respaldo diario
+
+on:
+  schedule:
+    - cron: '17 8 * * *'   # 03:17 en Lima
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entorno: [prod, dev]
+    services:
+      prueba:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: solo-para-la-prueba-de-restauracion
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Instalar el cliente de PostgreSQL 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+
+      - name: Copiar, comprobar y cifrar
+        env:
+          DB_URL: ${{ matrix.entorno == 'prod' && secrets.SUPABASE_DB_URL_PROD || secrets.SUPABASE_DB_URL_DEV }}
+          CLAVE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PRUEBA_URL: postgresql://postgres:solo-para-la-prueba-de-restauracion@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          if [ -z "${DB_URL}" ] || [ -z "${CLAVE}" ]; then echo "Faltan los secretos de ${{ matrix.entorno }}: no se copia nada."; exit 1; fi
+          PG=/usr/lib/postgresql/17/bin
+          umask 077
+          mkdir -p copia
+
+          # 1. copia (instantánea coherente de cada volcado)
+          $PG/pg_dump "$DB_URL" --no-owner --no-privileges --schema=public -Fc -f copia/public.dump
+          $PG/pg_dump "$DB_URL" --no-owner --no-privileges --data-only --table=auth.users --table=auth.identities -Fc -f copia/auth.dump
+
+          # 2. prueba de recuperación: restaurar las tablas y los datos de
+          #    «public» en una base vacía y comparar recuentos con la copia
+          #    (los índices, reglas y claves ajenas salen de las migraciones)
+          $PG/psql "$PRUEBA_URL" -q -v ON_ERROR_STOP=1 -c "create schema if not exists auth"
+          PGOPTIONS='-c check_function_bodies=off' $PG/pg_restore --no-owner --no-privileges \
+            --section=pre-data --section=data -d "$PRUEBA_URL" copia/public.dump
+          for t in states push_subscriptions; do
+            en_copia=$($PG/pg_restore --data-only --table=$t -f - copia/public.dump | awk '/^COPY /{f=1;next} /^\\\.$/{f=0} f' | wc -l)
+            restauradas=$($PG/psql "$PRUEBA_URL" -Atc "select count(*) from public.$t")
+            if [ "$en_copia" != "$restauradas" ]; then echo "Recuperación FALLIDA en $t"; exit 1; fi
+          done
+          $PG/pg_restore --list copia/auth.dump | grep -q "TABLE DATA auth users" || { echo "La copia de cuentas está incompleta"; exit 1; }
+          echo "Recuperación comprobada: las tablas restauradas coinciden con la copia."
+
+          # 3. cifrar y borrar lo legible
+          fecha=$(date -u +%Y-%m-%d)
+          tar -cf copia.tar copia
+          printf '%s' "$CLAVE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "respaldo-${{ matrix.entorno }}-$fecha.tar.gpg" copia.tar
+          shred -u copia.tar copia/*.dump
+
+      - name: Guardar la copia cifrada (30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-${{ matrix.entorno }}-${{ github.run_id }}
+          path: respaldo-${{ matrix.entorno }}-*.tar.gpg
+          retention-days: 30
+          if-no-files-found: error
