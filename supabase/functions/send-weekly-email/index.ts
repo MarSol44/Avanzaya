@@ -123,6 +123,7 @@ function emailHtml(s: ReturnType<typeof computeStats>) {
   </div>`;
 }
 
+
 Deno.serve(async (req) => {
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
@@ -135,6 +136,8 @@ Deno.serve(async (req) => {
     ? await supabase.rpc('cron_secret_ok', { s: secret })
     : { data: false };
   if (allowed !== true) return new Response('no', { status: 401 });
+  const errEnt = entornoError();
+  if (errEnt) return new Response(errEnt, { status: 503 });
 
   const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
   const RESEND_FROM = Deno.env.get('RESEND_FROM');
@@ -173,6 +176,7 @@ async function enviarA(supabase: any, row: { user_id: string; state: unknown }, 
   // sin correo, sin confirmar o con el correo interno de las cuentas de
   // usuario/teléfono (que nadie recibe): no se envía
   if (typeof email !== 'string' || !confirmado || email.toLowerCase().endsWith('@usuarios.avanzaya.pages.dev')) return false;
+  if (!destinatarioPermitido(email)) return false;
 
   const stats = computeStats(row.state);
   if (stats.marks === 0) return false; // nada que contar esa semana
@@ -188,4 +192,23 @@ async function enviarA(supabase: any, row: { user_id: string; state: unknown }, 
     })
   });
   return res.ok;
+}
+
+// Entorno: cada proyecto (DEV o PROD) lleva sus propios secretos ENTORNO y
+// PROYECTO_ESPERADO. Si no cuadran con el proyecto donde corre, no hace nada:
+// así una función copiada al proyecto equivocado nunca actúa.
+function entornoError(): string | null {
+  const ent = Deno.env.get('ENTORNO');
+  const ref = Deno.env.get('PROYECTO_ESPERADO');
+  if (ent !== 'dev' && ent !== 'prod') return 'falta ENTORNO (dev|prod)';
+  if (!ref || Deno.env.get('SUPABASE_URL') !== `https://${ref}.supabase.co`) return 'PROYECTO_ESPERADO no coincide con este proyecto';
+  return null;
+}
+
+// En DEV solo se escribe a las direcciones de DESTINATARIOS_PRUEBA (comas).
+// Sin esa lista, en DEV no sale ningún correo.
+function destinatarioPermitido(email: string): boolean {
+  if (Deno.env.get('ENTORNO') === 'prod') return true;
+  const lista = (Deno.env.get('DESTINATARIOS_PRUEBA') || '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
+  return lista.includes(email.toLowerCase());
 }

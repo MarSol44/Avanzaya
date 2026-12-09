@@ -4,7 +4,8 @@
 // con la hora que eligió y no se le ha enviado ya hoy.
 //
 // Secretos que necesita (los pone supabase/rotar-vapid.mjs):
-//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, ENTORNO, PROYECTO_ESPERADO
+// Se despliega SIN verificación de JWT: la protege x-cron-secret.
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los inyecta Supabase solo.
 // La cabecera x-cron-secret se comprueba contra Supabase Vault (cron_secret_ok).
 
@@ -12,6 +13,18 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 
 const PUSH_OK = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//;
+
+
+// Entorno: cada proyecto (DEV o PROD) lleva sus propios secretos ENTORNO y
+// PROYECTO_ESPERADO. Si no cuadran con el proyecto donde corre, no hace nada:
+// así una función copiada al proyecto equivocado nunca actúa.
+function entornoError(): string | null {
+  const ent = Deno.env.get('ENTORNO');
+  const ref = Deno.env.get('PROYECTO_ESPERADO');
+  if (ent !== 'dev' && ent !== 'prod') return 'falta ENTORNO (dev|prod)';
+  if (!ref || Deno.env.get('SUPABASE_URL') !== `https://${ref}.supabase.co`) return 'PROYECTO_ESPERADO no coincide con este proyecto';
+  return null;
+}
 
 Deno.serve(async (req) => {
   const supabase = createClient(
@@ -25,9 +38,14 @@ Deno.serve(async (req) => {
     ? await supabase.rpc('cron_secret_ok', { s: secret })
     : { data: false };
   if (allowed !== true) return new Response('no', { status: 401 });
+  const errEnt = entornoError();
+  if (errEnt) return new Response(errEnt, { status: 503 });
+  const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT');
+  if (!VAPID_SUBJECT || !Deno.env.get('VAPID_PUBLIC_KEY') || !Deno.env.get('VAPID_PRIVATE_KEY'))
+    return new Response('faltan los secretos VAPID', { status: 503 });
 
   webpush.setVapidDetails(
-    Deno.env.get('VAPID_SUBJECT') || 'mailto:hola@example.com',
+    VAPID_SUBJECT,
     Deno.env.get('VAPID_PUBLIC_KEY')!,
     Deno.env.get('VAPID_PRIVATE_KEY')!
   );

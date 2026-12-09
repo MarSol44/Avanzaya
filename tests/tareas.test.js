@@ -80,5 +80,23 @@ T.commands.move(hoy, r2.event.id, '');
 ok(est.S[0].steps[1].due === '' && est.todo.some(x => x.sid === 's2'), 'sin fecha: el paso sigue en su meta, sin fecha, y queda en pendientes');
 ok(T.queries.goalsForDay(hoy).every(x => !x.s || x.s.id !== 's2'), 'y no se duplica en el plan del día');
 
+// Hora de fin: solo con hora de inicio y posterior a ella.
+{
+  const w = mundo(), C = w.T.commands, d = '2026-11-28';
+  let r = C.add(d, { title: 'Tesis', time: '20:35', end: '22:00' });
+  ok(r.ok && r.event.time === '20:35' && r.event.end === '22:00', 'hora de fin: se guarda si es posterior al inicio');
+  r = C.add(d, { title: 'Al revés', time: '20:00', end: '19:00' });
+  ok(r.ok && r.event.end === '', 'hora de fin: anterior al inicio no se guarda');
+  r = C.add(d, { title: 'Sin inicio', time: '', end: '19:00' });
+  ok(r.ok && r.event.end === '', 'hora de fin: sin hora de inicio no se guarda');
+  const id = C.add(d, { title: 'Editar', time: '10:00' }).event.id;
+  ok(C.setEnd(d, id, '11:30').ok && w.T.queries.find(d, id).end === '11:30', 'hora de fin: se puede añadir al editar');
+  ok(C.setEnd(d, id, '09:00').reason === 'order', 'hora de fin: al editar, anterior al inicio se rechaza');
+  C.setTime(d, id, '12:00');
+  ok(w.T.queries.find(d, id).end === '', 'hora de fin: si el inicio pasa a ser posterior, el fin se borra');
+  C.setTime(d, id, '');
+  ok(C.setEnd(d, id, '13:00').reason === 'start', 'hora de fin: sin inicio, editar el fin pide la hora de inicio');
+}
+
 console.log(fallos ? '\n' + fallos + ' fallos' : '\ntodo bien');
 process.exit(fallos ? 1 : 0);

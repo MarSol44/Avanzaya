@@ -310,6 +310,8 @@
       '<input class="inp" type="date" data-f="evdate" data-day="' + day + '" data-id="' + id + '" value="' + day + '" aria-label="Otro día">' +
       '<span class="tiny">Hora</span>' +
       '<input class="inp" type="time" data-f="evtime" data-day="' + day + '" data-id="' + id + '" value="' + esc(e.time || '') + '" aria-label="Hora (opcional)">' +
+      '<span class="tiny">Hasta</span>' +
+      '<input class="inp" type="time" data-f="evend" data-day="' + day + '" data-id="' + id + '" value="' + esc(e.end || '') + '"' + (e.time ? '' : ' disabled') + ' aria-label="Hora de fin (opcional)">' +
       '<button class="btn ghost xs plan-quitar" data-a="evdel" data-day="' + day + '" data-id="' + id + '">' + I('trash', 15) + 'Quitar</button>' +
       '</div>';
   }
@@ -343,7 +345,7 @@
       '<span class="trow-t">' + esc(titulo(e)) + '</span>' +
       metaLinea([
         opt.showDate ? '<span class="bad">' + esc(Fmt.cap(Fmt.cuando(day))) + '</span>' : '',
-        e.time ? '<span class="num">' + I('clock', 13) + esc(e.time) + '</span>' : '',
+        e.time ? '<span class="num">' + I('clock', 13) + esc(e.time) + (e.end ? '–' + esc(e.end) : '') + '</span>' : '',
         hitoTag(Tasks.stepLink(e)), deMeta(e.goalId)
       ]) + '</button></div>';
     if (open) h += movePanel(e, day);
@@ -550,7 +552,7 @@
       var e = n.e; nextCardId = e.id;
       title = titulo(e);
       contexto = metaLinea([
-        e.time ? '<span class="num">' + I('clock', 14) + (e.time < nowHM() ? 'Era a las ' : 'A las ') + esc(e.time) + '</span>' : '',
+        e.time ? '<span class="num">' + I('clock', 14) + (e.time < nowHM() ? 'Era a las ' : 'A las ') + esc(e.time) + (e.end ? ' hasta las ' + esc(e.end) : '') + '</span>' : '',
         hitoTag(Tasks.stepLink(e)), deMeta(e.goalId)
       ]);
       hecho = 'data-a="evdone" data-day="' + t + '" data-id="' + esc(e.id) + '"';
